@@ -32,5 +32,7 @@ export function toProblemInput(b: Record<string, unknown>): Omit<Problem, "id"> 
       args: Array.isArray(t?.args) ? (t.args as unknown[]).map((a) => str(a).trim()) : [],
       expected: str(t?.expected).trim(),
     })),
+    // Left out when not sent, so editing the question keeps the saved solution.
+    ...(typeof b.solution === "string" ? { solution: b.solution.slice(0, 100_000) } : {}),
   };
 }

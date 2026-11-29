@@ -33,6 +33,8 @@ export interface Problem {
   params: Param[];
   compare: CompareMode;
   testCases: TestCase[];
+  /** Reference solution (full Java code), edited in the Solution tab. */
+  solution?: string;
 }
 
 export interface CaseResult {

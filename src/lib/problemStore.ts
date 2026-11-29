@@ -157,7 +157,8 @@ export async function createProblem(p: Omit<Problem, "id">) {
 }
 
 export async function updateProblem(id: string, p: Omit<Problem, "id">) {
-  const updated: Problem = { ...p, id };
+  const existing = p.solution === undefined ? await getProblem(id) : null;
+  const updated: Problem = { ...p, ...(existing?.solution !== undefined ? { solution: existing.solution } : {}), id };
   const res = await (await db()).run(
     "UPDATE problems SET title = ?, difficulty = ?, tags = ?, data = ?, updated_at = datetime('now') WHERE id = ?",
     [p.title, p.difficulty, JSON.stringify(p.tags ?? []), JSON.stringify(updated), id],
@@ -167,4 +168,13 @@ export async function updateProblem(id: string, p: Omit<Problem, "id">) {
 
 export async function deleteProblem(id: string) {
   return (await (await db()).run("DELETE FROM problems WHERE id = ?", [id])).changes > 0;
+}
+
+/** Saves only the reference solution of a question. */
+export async function saveSolution(id: string, solution: string) {
+  const res = await (await db()).run(
+    "UPDATE problems SET data = json_set(data, '$.solution', ?), updated_at = datetime('now') WHERE id = ?",
+    [solution, id],
+  );
+  return res.changes > 0;
 }

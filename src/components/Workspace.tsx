@@ -37,6 +37,7 @@ export default function Workspace({ problem, descriptionHtml, starter }: { probl
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<RunResponse | null>(null);
   const [tab, setTab] = useState<"tests" | "result">("tests");
+  const [leftTab, setLeftTab] = useState<"description" | "solution">("description");
   const [active, setActive] = useState(0);
   const codeRef = useRef(code);
   codeRef.current = code;
@@ -118,8 +119,15 @@ export default function Workspace({ problem, descriptionHtml, starter }: { probl
 
       <PanelGroup direction="horizontal" className="flex-1 p-2" autoSaveId="java-prep-h">
         <Panel defaultSize={45} minSize={20} className="rounded-lg border flex flex-col" style={{ background: "var(--panel)", borderColor: "var(--border)" }}>
-          <div className="px-4 py-2 text-sm font-medium border-b" style={{ borderColor: "var(--border)" }}>Description</div>
-          <div className="flex-1 overflow-y-auto px-5 py-4">
+          <div className="px-2 py-1 flex gap-1 border-b text-sm" style={{ borderColor: "var(--border)" }}>
+            <button className={`btn !py-0.5 ${leftTab === "description" ? "" : "btn-ghost"}`} onClick={() => setLeftTab("description")}>Description</button>
+            <button className={`btn !py-0.5 ${leftTab === "solution" ? "" : "btn-ghost"}`} onClick={() => setLeftTab("solution")}>Solution</button>
+          </div>
+          {/* Both stay mounted so unsaved solution edits survive switching tabs. */}
+          <div className={leftTab === "solution" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
+            <SolutionView problemId={problem.id} initial={problem.solution ?? ""} template={starter} />
+          </div>
+          <div className={leftTab === "description" ? "flex-1 overflow-y-auto px-5 py-4" : "hidden"}>
             <h1 className="text-xl font-semibold mb-2">{problem.title}</h1>
             <span className={`text-xs px-2 py-0.5 rounded-full ${problem.difficulty.toLowerCase()}`} style={{ background: "var(--panel-2)" }}>
               {problem.difficulty}
@@ -147,6 +155,7 @@ export default function Workspace({ problem, descriptionHtml, starter }: { probl
               </div>
               <div className="flex-1 min-h-0">
                 <Editor
+                  path="Solution.java"
                   language="java"
                   theme="vs-dark"
                   value={code}
@@ -178,6 +187,85 @@ export default function Workspace({ problem, descriptionHtml, starter }: { probl
           </PanelGroup>
         </Panel>
       </PanelGroup>
+    </div>
+  );
+}
+
+const EDITOR_OPTIONS = {
+  automaticLayout: true,
+  minimap: { enabled: false },
+  fontSize: 14,
+  tabSize: 4,
+  scrollBeyondLastLine: false,
+  padding: { top: 8 },
+};
+
+/** The question's reference solution: an editable Java editor, saved to the database. */
+function SolutionView({ problemId, initial, template }: { problemId: string; initial: string; template: string }) {
+  const [saved, setSaved] = useState(initial);
+  const [text, setText] = useState(initial || template);
+  const [status, setStatus] = useState<"idle" | "saving" | "error">("idle");
+  const [error, setError] = useState("");
+  const textRef = useRef(text);
+  textRef.current = text;
+  const dirty = text !== (saved || template);
+
+  const save = useCallback(async () => {
+    const value = textRef.current;
+    setStatus("saving");
+    try {
+      const res = await fetch(`/api/problems/${encodeURIComponent(problemId)}/solution`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ solution: value }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error ?? `Save failed (${res.status})`);
+      setSaved(value);
+      setStatus("idle");
+    } catch (e) {
+      setError((e as Error).message);
+      setStatus("error");
+    }
+  }, [problemId]);
+
+  const saveRef = useRef(save);
+  saveRef.current = save;
+
+  // Warn before leaving the page with unsaved changes.
+  useEffect(() => {
+    if (!dirty) return;
+    const h = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", h);
+    return () => window.removeEventListener("beforeunload", h);
+  }, [dirty]);
+
+  const onMount: OnMount = (editor, monaco) => {
+    editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current());
+  };
+
+  const label = status === "saving" ? "Saving…" : status === "error" ? error : dirty ? "Unsaved changes" : saved ? "Saved" : "No solution saved yet";
+  return (
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="px-4 py-1.5 text-sm flex items-center justify-between gap-2 border-b" style={{ borderColor: "var(--border)" }}>
+        <span className="text-xs truncate" style={{ color: status === "error" ? "var(--red)" : "var(--muted)" }}>{label}</span>
+        <span className="flex gap-1 shrink-0">
+          <button className="btn btn-ghost !py-0.5 text-xs" onClick={() => navigator.clipboard?.writeText(text)}>Copy</button>
+          <button className="btn btn-ghost !py-0.5 text-xs" onClick={() => setText(saved || template)} disabled={!dirty}>Revert</button>
+          <button className="btn btn-primary !py-0.5 text-xs" onClick={save} disabled={status === "saving" || !dirty} title="Save (Ctrl/⌘ + S)">Save</button>
+        </span>
+      </div>
+      <div className="flex-1 min-h-0">
+        <Editor
+          path={`solution-${problemId}.java`}
+          language="java"
+          theme="vs-dark"
+          value={text}
+          onChange={(v) => setText(v ?? "")}
+          onMount={onMount}
+          options={EDITOR_OPTIONS}
+        />
+      </div>
     </div>
   );
 }

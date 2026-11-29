@@ -51,6 +51,12 @@ arrays (`int[]`, `char[][]`, `String[]`, ...) and lists (`List<Integer>`, `List<
 `java.util.*`, `java.util.stream.*`, `java.util.function.*` and `java.math.*` are imported for you.
 `ListNode` and `TreeNode` are provided with the usual LeetCode fields (`val`, `next`, `left`, `right`).
 
+## Reference solutions
+
+Each question page has a **Solution** tab next to Description: a Java editor for the question's
+reference solution. Save with the Save button or Ctrl/⌘ + S; it's stored with the question (in D1 or
+SQLite). Editing the question itself keeps the saved solution.
+
 ## Hosting it on a server (VPS)
 
 The app runs your Java code, so **never put it on the internet without a password.**
@@ -94,6 +100,7 @@ With `API_TOKEN` set, anything that can make HTTP requests (a script, or Claude)
 | `GET` | `/api/problems/{id}` | One question |
 | `POST` | `/api/problems` | Add a question (returns it with its new `id`) |
 | `PUT` | `/api/problems/{id}` | Replace a question |
+| `PUT` | `/api/problems/{id}/solution` | Save only the reference solution: `{ "solution": "class Solution { ... }" }` |
 | `DELETE` | `/api/problems/{id}` | Delete a question |
 | `POST` | `/api/run` | Run code: `{"problemId": "...", "code": "class Solution { ... }"}` |
 
